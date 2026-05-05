@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Electrical Blueprint Generator | Mallard Electric</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bp-bg: #001233;
+            --bp-dark: #000d1f;
+            --bp-mid: #001f3f;
+            --bp-line: #5b9bd5;
+            --bp-glow: #00ccff;
+            --outlet-c: #00ff88;
+            --switch-c: #ffdd00;
+            --light-c: #ffffff;
+            --panel-c: #ff9900;
+            --text-dim: rgba(255,255,255,0.6);
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: var(--bp-dark);
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: linear-gradient(135deg, #000d1f, #001a3a);
+            border-bottom: 2px solid var(--bp-glow);
+            padding: 14px 24px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-shrink: 0;
+        }
+        .logo {
+            width: 44px; height: 44px;
+            background: linear-gradient(135deg, #0077cc, #00ccff);
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; flex-shrink: 0;
+        }
+        header h1 { font-size: 18px; font-weight: 700; color: var(--bp-glow); letter-spacing: 1.5px; }
+        header p { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+        .app-body { display: grid; grid-template-columns: 310px 1fr; flex: 1; overflow: hidden; }
+
+        .sidebar { background: var(--bp-mid); border-right: 1px solid rgba(91,155,213,0.25); padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; }
+
+        .section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: var(--bp-glow); border-bottom: 1px solid rgba(0,204,255,0.25); padding-bottom: 7px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+        .step-num { width: 20px; height: 20px; background: var(--bp-glow); color: #000d1f; border-radius: 50%; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+
+        label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 5px; }
+        input[type="password"], input[type="text"] { width: 100%; background: rgba(0,0,0,0.35); border: 1px solid rgba(91,155,213,0.35); border-radius: 7px; padding: 9px 12px; color: #fff; font-size: 13px; transition: border-color 0.2s; }
+        input:focus { outline: none; border-color: var(--bp-glow); }
+
+        .api-hint { font-size: 11px; color: rgba(255,255,255,0.35); margin-top: 7px; line-height: 1.5; }
+        .api-hint a { color: var(--bp-glow); }
+
+        .upload-zone { border: 2px dashed rgba(91,155,213,0.4); border-radius: 10px; padding: 24px 16px; text-align: center; cursor: pointer; transition: all 0.2s; background: rgba(0,0,0,0.2); }
+        .upload-zone:hover, .upload-zone.drag-over { border-color: var(--bp-glow); background: rgba(0,204,255,0.06); }
+        .upload-zone .uz-icon { font-size: 32px; margin-bottom: 8px; }
+        .upload-zone .uz-text { font-size: 13px; color: var(--text-dim); }
+        .upload-zone .uz-hint { font-size: 11px; color: rgba(255,255,255,0.3); margin-top: 5px; }
+
+        #imgPreview { width: 100%; border-radius: 8px; margin-top: 10px; border: 1px solid rgba(91,155,213,0.3); max-height: 140px; object-fit: cover; display: none; }
+
+        .btn-gen { width: 100%; background: linear-gradient(135deg, #005fa3, #0099dd); border: none; border-radius: 8px; padding: 13px; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; letter-spacing: 1.5px; text-transform: uppercase; transition: all 0.2s; }
+        .btn-gen:hover:not(:disabled) { background: linear-gradient(135deg, #007acc, #00aaee); box-shadow: 0 4px 22px rgba(0,170,255,0.35); transform: translateY(-1px); }
+        .btn-gen:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+        .status-bar { background: rgba(0,204,255,0.1); border: 1px solid rgba(0,204,255,0.3); border-radius: 6px; padding: 9px 12px; font-size: 12px; color: var(--bp-glow); display: none; }
+        .error-bar { background: rgba(255,60,60,0.1); border: 1px solid rgba(255,60,60,0.3); border-radius: 6px; padding: 9px 12px; font-size: 12px; color: #ff7070; display: none; }
+        .progress-wrap { height: 4px; background: rgba(0,204,255,0.15); border-radius: 2px; overflow: hidden; display: none; }
+        .progress-fill { height: 100%; background: var(--bp-glow); border-radius: 2px; width: 0%; transition: width 0.5s ease; }
+
+        .notes-box { background: rgba(0,0,0,0.2); border: 1px solid rgba(91,155,213,0.2); border-radius: 8px; padding: 12px; display: none; }
+        .note-row { font-size: 11px; color: var(--text-dim); padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; gap: 7px; align-items: flex-start; }
+        .note-row:last-child { border-bottom: none; }
+        .note-row::before { content: "⚡"; opacity: 0.6; flex-shrink: 0; margin-top: 1px; }
+        .main-area { background: var(--bp-bg); padding: 18px; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+        .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .room-chip { background: rgba(0,100,200,0.2); border: 1px solid rgba(0,150,255,0.3); border-radius: 8px; padding: 8px 14px; font-size: 12px; display: none; }
+        .room-chip strong { color: var(--bp-glow); display: block; font-size: 13px; margin-bottom: 2px; }
+        .room-chip span { color: var(--text-dim); }
+        .btn-dl { background: linear-gradient(135deg, #007744, #00aa55); border: none; border-radius: 7px; padding: 9px 18px; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.2s; display: none; }
+        .btn-dl:hover { background: linear-gradient(135deg, #009955, #00cc66); box-shadow: 0 4px 16px rgba(0,170,80,0.35); }
+        .canvas-frame { flex: 1; display: flex; align-items: flex-start; justify-content: center; min-height: 400px; }
+        .empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px dashed rgba(91,155,213,0.2); border-radius: 12px; color: rgba(255,255,255,0.25); text-align: center; padding: 40px; min-height: 400px; width: 100%; }
+        .empty-state .big-icon { font-size: 60px; margin-bottom: 14px; opacity: 0.4; }
+        .empty-state h3 { font-size: 17px; margin-bottom: 6px; }
+        .empty-state p { font-size: 13px; }
+        #blueprintCanvas { border: 2px solid rgba(91,155,213,0.4); border-radius: 10px; box-shadow: 0 0 50px rgba(0,80,200,0.3); max-width: 100%; display: none; }
+        .legend { display: flex; gap: 16px; flex-wrap: wrap; background: rgba(0,0,0,0.3); border: 1px solid rgba(91,155,213,0.2); border-radius: 8px; padding: 10px 16px; display: none; }
+        .leg-item { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--text-dim); }
+        .leg-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
+        #spinnerOverlay { position: fixed; inset: 0; background: rgba(0,5,20,0.85); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 999; gap: 14px; }
+        #spinnerOverlay.show { display: flex; }
+        .spinner { width: 52px; height: 52px; border: 4px solid rgba(0,204,255,0.2); border-top-color: var(--bp-glow); border-radius: 50%; animation: spin 0.9s linear infinite; }
+        .spinner-text { color: var(--bp-glow); font-size: 14px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @media (max-width: 700px) { .app-body { grid-template-columns: 1fr; } .main-area { min-height: 500px; } }
+    </style>
+</head>
+<body>
+<div id="spinnerOverlay"><div class="spinner"></div><div class="spinner-text" id="spinnerText">Analyzing image with AI…</div></div>
+<header><div class="logo">⚡</div><div><h1>ELECTRICAL BLUEPRINT GENERATOR</h1><p>Mallard Electric Co. — AI-Powered Layout Tool</p></div></header>
+<div class="app-body">
+  <div class="sidebar">
+    <div><div class="section-label"><span class="step-num">1</span> API Key</div>
+    <label for="apiKey">Google Gemini API Key <span style="background:#00aa44;color:#fff;font-size:9px;padding:2px 6px;border-radius:10px;margin-left:4px;font-weight:700;">FREE</span></label>
+    <input type="password" id="apiKey" placeholder="AIza…" oninput="checkReady()" />
+    <p class="api-hint">100% free — no credit card needed.<br>Get your free key at <a href="https://aistudio.google.com/app/apikey" target="_blank">aistudio.google.com</a> → "Get API Key"</p></div>
+    <div><div class="section-label"><span class="step-num">2</span> Upload Image</div>
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileIn').click()">
+      <div class="uz-icon">📷</div><div class="uz-text">Click or drag &amp; drop your image here</div>
+      <div class="uz-hint">JPG · PNG · WEBP · GIF · Photos, sketches, floor plans</div></div>
+    <input type="file" id="fileIn" accept="image/*" style="display:none" onchange="handleFile(this.files[0])" />
+    <img id="imgPreview" alt="Uploaded image preview" /></div>
+    <div><div class="section-label"><span class="step-num">3</span> Generate Blueprint</div>
+    <button class="btn-gen" id="genBtn" onclick="runGenerate()" disabled>⚡ Generate Blueprint</button>
+    <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+      <div class="status-bar" id="statusBar"></div><div class="error-bar" id="errorBar"></div>
+      <div class="progress-wrap" id="progressWrap"><div class="progress-fill" id="progressFill"></div></div></div></div>
+    <div><div class="section-label" id="notesLabel" style="display:none">📋 Code Requirements</div><div class="notes-box" id="notesBox"></div></div>
+  </div>
+  <div class="main-area">
+    <div class="toolbar">
+      <div class="room-chip" id="roomChip"><strong id="roomType">—</strong><span id="roomSize">—</span></div>
+      <button class="btn-dl" id="dlBtn" onclick="downloadBlueprint()">💾 Download Blueprint</button></div>
+    <div class="canvas-frame" id="canvasFrame">
+      <div class="empty-state" id="emptyState"><div class="big-icon">🏗️</div><h3>Your Blueprint Will Appear Here</h3><p>Upload an image and click "Generate Blueprint" to begin</p></div>
+      <canvas id="blueprintCanvas"></canvas></div>
+    <div class="legend" id="legend">
+      <div class="leg-item"><div class="leg-dot" style="background:#00ff88;box-shadow:0 0 6px #00ff88"></div> Duplex Outlet</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#ffdd00;box-shadow:0 0 6px #ffdd00;border-radius:2px;"></div> Switch</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#ffffff;box-shadow:0 0 6px #fff;"></div> Light Fixture</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#ff9900;box-shadow:0 0 6px #ff9900;border-radius:3px;"></div> Electrical Panel</div>
+      <div class="leg-item" style="margin-left:auto;color:rgba(255,255,255,0.3);font-size:10px;">Dashed lines = circuit runs</div></div>
+  </div>
+</div>
+<script>
+let imgElement=null,imgBase64=null,imgMediaType='image/jpeg';
+const uploadZone=document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover',e=>{e.preventDefault();uploadZone.classList.add('drag-over');});
+uploadZone.addEventListener('dragleave',()=>uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop',e=>{e.preventDefault();uploadZone.classList.remove('drag-over');const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/'))handleFile(f);});
+function handleFile(file){if(!file)return;imgMediaType=file.type||'image/jpeg';const reader=new FileReader();reader.onload=e=>{const dataUrl=e.target.result;imgBase64=dataUrl.split(',')[1];const prev=document.getElementById('imgPreview');prev.src=dataUrl;prev.style.display='block';uploadZone.style.display='none';imgElement=new Image();imgElement.onload=checkReady;imgElement.src=dataUrl;};reader.readAsDataURL(file);}
+function checkReady(){const key=document.getElementById('apiKey').value.trim();document.getElementById('genBtn').disabled=!(key&&imgElement);}
+async function runGenerate(){const apiKey=document.getElementById('apiKey').value.trim();if(!apiKey||!imgBase64)return;
+const statusBar=document.getElementById('statusBar'),errorBar=document.getElementById('errorBar'),progressWrap=document.getElementById('progressWrap'),progressFill=document.getElementById('progressFill'),spinner=document.getElementById('spinnerOverlay'),spinnerTxt=document.getElementById('spinnerText'),genBtn=document.getElementById('genBtn');
+genBtn.disabled=true;errorBar.style.display='none';statusBar.style.display='block';statusBar.textContent='🔍 Sending image to AI…';progressWrap.style.display='block';setProgress(15);spinner.classList.add('show');spinnerTxt.textContent='Analyzing your image with AI…';
+try{setProgress(30);
+const prompt=`You are a licensed master electrician creating a professional electrical blueprint following NEC standards.\nStudy this image carefully. Return ONLY valid JSON — no markdown, no code fences:\n{\n  "roomAnalysis":{"type":"room type","estimatedSize":"dimensions"},\n  "outlets":[{"x":0.15,"y":0.88,"label":"Duplex Outlet","circuit":"CKT-1","amperage":"20A"}],\n  "switches":[{"x":0.08,"y":0.72,"label":"Single Pole Switch","circuit":"CKT-4"}],\n  "lighting":[{"x":0.50,"y":0.35,"label":"6 inch Recessed Light","circuit":"CKT-5"}],\n  "panel":{"x":0.05,"y":0.50,"label":"200A Main Panel"},\n  "notes":["All outlets at 18 inches AFF per NEC 210.52","GFCI protection required within 6ft of water sources","Use 12 AWG / 20A circuits","Arc-fault circuit interrupters required in living areas"]\n}\nRULES: x=horizontal fraction(0-1), y=vertical fraction(0-1), keep between 0.04-0.96, min 5 outlets, 2 switches, 3 lights, 10 total elements.`;
+const body={contents:[{parts:[{inline_data:{mime_type:imgMediaType,data:imgBase64}},{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:3500}};
+setProgress(50);spinnerTxt.textContent='Building your electrical layout…';
+const resp=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+setProgress(75);
+if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error?.message||'API error '+resp.status);}
+const json=await resp.json();let raw=json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+if(!raw)throw new Error('No response from Gemini. Check your API key.');
+raw=raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/i,'').trim();
+const data=JSON.parse(raw);setProgress(90);spinnerTxt.textContent='Rendering blueprint…';renderBlueprint(data);
+setProgress(100);statusBar.textContent='✅ Blueprint generated!';setTimeout(()=>{progressWrap.style.display='none';setProgress(0);},1200);
+}catch(err){console.error(err);statusBar.style.display='none';progressWrap.style.display='none';errorBar.style.display='block';errorBar.textContent='❌ '+err.message;}
+spinner.classList.remove('show');genBtn.disabled=false;checkReady();}
+function setProgress(p){document.getElementById('progressFill').style.width=p+'%';}
+function renderBlueprint(data){const canvas=document.getElementById('blueprintCanvas'),emptyState=document.getElementById('emptyState');emptyState.style.display='none';canvas.style.display='block';const frame=document.getElementById('canvasFrame'),maxW=frame.clientWidth-10,maxH=Math.min(frame.clientHeight-10,680),ratio=imgElement.width/imgElement.height;let cw,ch;if(ratio>maxW/maxH){cw=Math.min(maxW,imgElement.width);ch=cw/ratio;}else{ch=Math.min(maxH,imgElement.height);cw=ch*ratio;}canvas.width=cw;canvas.height=ch;const ctx=canvas.getContext('2d');ctx.fillStyle='#001845';ctx.fillRect(0,0,cw,ch);ctx.globalAlpha=0.30;ctx.drawImage(imgElement,0,0,cw,ch);ctx.globalAlpha=1;ctx.fillStyle='rgba(0,20,80,0.45)';ctx.fillRect(0,0,cw,ch);ctx.strokeStyle='rgba(80,130,220,0.1)';ctx.lineWidth=0.5;const gs=28;for(let x=0;x<cw;x+=gs){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,ch);ctx.stroke();}for(let y=0;y<ch;y+=gs){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(cw,y);ctx.stroke();}const sym=Math.max(16,Math.min(26,cw/32));drawCircuits(ctx,data,cw,ch);(data.outlets||[]).forEach(o=>{const x=clamp(o.x,0.04,0.96)*cw,y=clamp(o.y,0.04,0.96)*ch;drawOutlet(ctx,x,y,sym);drawLabel(ctx,x,y+sym*0.8,o.label||'Outlet',o.circuit||'','#00ff88');});(data.switches||[]).forEach(s=>{const x=clamp(s.x,0.04,0.96)*cw,y=clamp(s.y,0.04,0.96)*ch;drawSwitch(ctx,x,y,sym);drawLabel(ctx,x,y+sym*0.8,s.label||'Switch',s.circuit||'','#ffdd00');});(data.lighting||[]).forEach(l=>{const x=clamp(l.x,0.04,0.96)*cw,y=clamp(l.y,0.04,0.96)*ch;drawLight(ctx,x,y,sym*1.1);drawLabel(ctx,x,y+sym*0.9,l.label||'Light',l.circuit||'','#ffffff');});if(data.panel){const x=clamp(data.panel.x,0.04,0.96)*cw,y=clamp(data.panel.y,0.04,0.96)*ch;drawPanel(ctx,x,y,sym);drawLabel(ctx,x,y+sym*1.6,data.panel.label||'Panel','','#ff9900');}ctx.fillStyle='rgba(0,8,30,0.88)';ctx.fillRect(0,0,cw,34);ctx.fillStyle='#5b9bd5';ctx.font='bold 12px Arial';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('MALLARD ELECTRIC CO. — ELECTRICAL BLUEPRINT',12,17);ctx.fillStyle='rgba(255,255,255,0.4)';ctx.font='10px Arial';ctx.textAlign='right';ctx.fillText('Generated '+new Date().toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}),cw-10,17);document.getElementById('legend').style.display='flex';document.getElementById('dlBtn').style.display='block';if(data.roomAnalysis){document.getElementById('roomChip').style.display='block';document.getElementById('roomType').textContent=data.roomAnalysis.type||'—';document.getElementById('roomSize').textContent=data.roomAnalysis.estimatedSize||'';}const notes=data.notes||[];if(notes.length){document.getElementById('notesLabel').style.display='flex';const box=document.getElementById('notesBox');box.style.display='block';box.innerHTML=notes.map(n=>'<div class="note-row">'+escHtml(n)+'</div>').join('');}}
+function drawOutlet(ctx,x,y,s){ctx.save();const r=s/2;ctx.shadowColor='#00ff88';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle='rgba(0,50,25,0.92)';ctx.fill();ctx.strokeStyle='#00ff88';ctx.lineWidth=2;ctx.stroke();ctx.shadowBlur=0;const sw=r*0.16,sh=r*0.68;ctx.fillStyle='#00ff88';ctx.fillRect(x-r*0.32-sw/2,y-sh/2,sw,sh);ctx.fillRect(x+r*0.32-sw/2,y-sh/2,sw,sh);ctx.restore();}
+function drawSwitch(ctx,x,y,s){ctx.save();const h=s/2;ctx.shadowColor='#ffdd00';ctx.shadowBlur=10;ctx.fillStyle='rgba(55,45,0,0.92)';ctx.fillRect(x-h,y-h,s,s);ctx.strokeStyle='#ffdd00';ctx.lineWidth=2;ctx.strokeRect(x-h,y-h,s,s);ctx.shadowBlur=0;ctx.fillStyle='#ffdd00';ctx.font='bold '+s*0.62+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('S',x,y+1);ctx.strokeStyle='#ffdd00';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+h,y-h*0.4);ctx.lineTo(x+h+s*0.45,y-h*1.3);ctx.stroke();ctx.restore();}
+function drawLight(ctx,x,y,s){ctx.save();const r=s/2;ctx.shadowColor='#ffffff';ctx.shadowBlur=14;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle='rgba(40,40,70,0.92)';ctx.fill();ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.stroke();ctx.shadowBlur=0;const i2=r*0.58;ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-i2,y-i2);ctx.lineTo(x+i2,y+i2);ctx.moveTo(x+i2,y-i2);ctx.lineTo(x-i2,y+i2);ctx.stroke();ctx.strokeStyle='rgba(255,255,255,0.45)';ctx.lineWidth=1.5;for(let a=0;a<Math.PI*2;a+=Math.PI/4){ctx.beginPath();ctx.moveTo(x+Math.cos(a)*(r+2),y+Math.sin(a)*(r+2));ctx.lineTo(x+Math.cos(a)*(r+8),y+Math.sin(a)*(r+8));ctx.stroke();}ctx.restore();}
+function drawPanel(ctx,x,y,s){ctx.save();const pw=s*1.8,ph=s*2.6;ctx.shadowColor='#ff9900';ctx.shadowBlur=14;ctx.fillStyle='rgba(55,25,0,0.92)';ctx.fillRect(x-pw/2,y-ph/2,pw,ph);ctx.strokeStyle='#ff9900';ctx.lineWidth=2.5;ctx.strokeRect(x-pw/2,y-ph/2,pw,ph);ctx.shadowBlur=0;ctx.strokeStyle='#ff9900';ctx.lineWidth=1.2;for(let i=1;i<5;i++){const ly=y-ph/2+(ph/5)*i;ctx.beginPath();ctx.moveTo(x-pw/2+4,ly);ctx.lineTo(x+pw/2-4,ly);ctx.stroke();}ctx.fillStyle='#ff9900';ctx.font='bold '+s*0.58+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('P',x,y);ctx.restore();}
+function drawCircuits(ctx,data,w,h){if(!data.panel)return;const px=clamp(data.panel.x,0.04,0.96)*w,py=clamp(data.panel.y,0.04,0.96)*h;ctx.save();ctx.setLineDash([7,4]);ctx.lineWidth=1;const draw=(items,color)=>{ctx.strokeStyle=color;(items||[]).forEach(it=>{ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(clamp(it.x,0.04,0.96)*w,clamp(it.y,0.04,0.96)*h);ctx.stroke();});};draw(data.outlets,'rgba(0,255,136,0.22)');draw(data.switches,'rgba(255,221,0,0.22)');draw(data.lighting,'rgba(255,255,255,0.18)');ctx.restore();}
+function drawLabel(ctx,x,y,text,circuit,color){ctx.save();const fs=10;ctx.font=fs+'px Arial';ctx.textAlign='center';ctx.textBaseline='top';const tw=ctx.measureText(text).width;ctx.fillStyle='rgba(0,4,18,0.78)';ctx.fillRect(x-tw/2-3,y-1,tw+6,fs+3);ctx.fillStyle=color;ctx.fillText(text,x,y);if(circuit){ctx.font='9px Arial';ctx.fillStyle='rgba(255,255,255,0.4)';ctx.fillText(circuit,x,y+fs+3);}ctx.restore();}
+function downloadBlueprint(){const canvas=document.getElementById('blueprintCanvas');if(!canvas||canvas.style.display==='none')return;const a=document.createElement('a');a.download='mallard-electric-blueprint-'+Date.now()+'.png';a.href=canvas.toDataURL('image/png');a.click();}
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+</script>
+</body>
+</html>
